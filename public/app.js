@@ -81,17 +81,20 @@ function formulario(campos, nombre, procesar) {
 const panel = (titulo, ...hijos) => { const s = el('section', undefined, 'panel'); s.append(el('h2', titulo), ...hijos); return s; };
 const plegable = (titulo, ...hijos) => { const s = el('details', undefined, 'panel'); s.append(el('summary', titulo), ...hijos); return s; };
 const botones = (...hijos) => { const fila = el('div', undefined, 'acciones'); fila.append(...hijos); return fila; };
-async function api(ruta, metodo = 'GET', cuerpo) {
+export async function api(ruta, metodo = 'GET', cuerpo) {
   const r = await fetch('/api' + ruta, {
     method: metodo,
     ...(cuerpo !== undefined && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) })
   });
   if (r.status === 204) return null;
+  const tipo = r.headers.get('Content-Type') ?? '';
   if (!r.ok) {
-    const { error } = await r.json();
-    throw Object.assign(new Error([error.mensaje, ...(error.faltan ?? []), ...error.detalles.map(d => d.mensaje ?? d.campo ?? d.paso)].filter(Boolean).join(' · ')), { status: r.status });
+    const cuerpoError = tipo.startsWith('application/json') ? await r.json().catch(() => null) : null;
+    const error = cuerpoError?.error;
+    const mensaje = error ? [error.mensaje, ...(error.faltan ?? []), ...(error.detalles ?? []).map(d => d.mensaje ?? d.campo ?? d.paso)].filter(Boolean).join(' · ') : '';
+    throw Object.assign(new Error(mensaje || `Error HTTP ${r.status}`), { status: r.status });
   }
-  return r.headers.get('Content-Type').startsWith('application/json') ? r.json() : r.text();
+  return tipo.startsWith('application/json') ? r.json() : r.text();
 }
 const lineasLista = dato => dato.split('\n').map(l => l.trim()).filter(Boolean);
 const omitir = (obj, claves) => { for (const clave of claves) if (!obj[clave]) delete obj[clave]; return obj; };

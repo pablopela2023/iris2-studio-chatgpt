@@ -22,13 +22,20 @@ const notas = 'Contenido del archivo de instrucciones del agente de código. La 
 function bajarTitulos(markdown) {
   let valla = null;
   return markdown.split('\n').map(linea => {
-    const cerca = linea.match(/^ {0,3}(`{3,}|~{3,})/u);
-    if (cerca) {
-      if (!valla) valla = { marca: cerca[1][0], largo: cerca[1].length };
-      else if (cerca[1][0] === valla.marca && cerca[1].length >= valla.largo) valla = null;
-      return linea;
+    if (!valla) {
+      // CommonMark: la información de una valla de backticks no puede contener backticks.
+      const apertura = linea.match(/^ {0,3}(`{3,}[^`]*$|~{3,}.*$)/u);
+      if (apertura) {
+        const marcas = apertura[1].match(/^(`+|~+)/u)[1];
+        valla = { marca: marcas[0], largo: marcas.length };
+        return linea;
+      }
+      return linea.replace(/^( {0,3})(#{2,6})(?=\s|$)/u, '$1#$2');
     }
-    return valla ? linea : linea.replace(/^( {0,3})(#{2,6})(?=\s|$)/u, '$1#$2');
+    // El cierre solo admite espacios, tabuladores y \r tras las marcas.
+    const cierre = linea.match(/^ {0,3}(`{3,}|~{3,})[ \t]*\r?$/u);
+    if (cierre && cierre[1][0] === valla.marca && cierre[1].length >= valla.largo) valla = null;
+    return linea;
   }).join('\n');
 }
 export function construirDocumentoIris(proyecto, historia) {

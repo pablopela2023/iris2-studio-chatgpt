@@ -70,7 +70,8 @@ export function validarSpecDelta(texto, contexto = {}) {
   const errores = [];
   const palabras = texto.trim() ? texto.trim().split(/\s+/u).length : 0;
   if (ls.length > 60 || palabras > 600) errores.push(error('SPEC_LARGA', `${ls.length}/60 líneas y ${palabras}/600 palabras`, { lineas: ls.length, palabras }));
-  if (!ls[0]?.startsWith('# Spec Delta ' + contexto.historiaId + ' v') || !/ v[1-9]\d*$/u.test(ls[0])) {
+  const prefijo = '# Spec Delta ' + contexto.historiaId + ' v';
+  if (!ls[0]?.startsWith(prefijo) || !/^[1-9]\d*$/u.test(ls[0].slice(prefijo.length))) {
     errores.push(error('CAMPO_FALTA', 'Falta la cabecera de la Spec Delta', { linea: 1 }));
   }
   const etiquetas = ['Requisito o norma:', 'Riesgo y control:', 'Contratos y datos:', 'Decisión técnica:', 'Requisitos (EARS):', 'Vuelta atrás:', 'Segundo revisor:'];

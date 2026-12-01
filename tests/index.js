@@ -4,3 +4,4 @@ import './api.test.mjs';
 import './proveedores.test.mjs';
 import './agentes.test.mjs';
 import './interfaz.test.mjs';
+import './revision-gemini.test.mjs';
