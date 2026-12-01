@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>IRIS 2 Studio</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="salto" href="#contenido">Saltar al contenido</a>
+  <header class="cabecera">
+    <a class="marca" href="#/proyectos"><span aria-hidden="true">◈</span> IRIS 2 Studio</a>
+    <nav aria-label="Navegación principal">
+      <a href="#/proyectos">Proyectos</a>
+      <a href="#/proveedores">Proveedores</a>
+      <a href="#/trabajos">Trabajos</a>
+      <button id="salir" class="discreto" type="button" hidden>Cerrar sesión</button>
+    </nav>
+  </header>
+  <main id="contenido" tabindex="-1">
+    <p id="aviso" role="status" aria-live="polite"></p>
+    <div id="vista"></div>
+  </main>
+  <template id="acceso"><h1>Acceso</h1></template>
+  <template id="proyectos"><h1>Proyectos</h1></template>
+  <template id="proyecto"><h1>Proyecto</h1></template>
+  <template id="historia"><h1>Historia</h1></template>
+  <template id="proveedores"><h1>Proveedores</h1></template>
+  <template id="trabajos"><h1>Trabajos</h1></template>
+  <dialog id="propuesta" aria-labelledby="titulo-propuesta">
+    <h2 id="titulo-propuesta">Propuesta de IA</h2>
+    <div id="cuerpo-propuesta"></div>
+  </dialog>
+</body>
+</html>
