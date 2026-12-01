@@ -300,15 +300,25 @@ function lanzamiento(ruta,h) {
       await api(ruta+'/agente/plan/aprobar','POST',b); await navegar(); aviso('Plan aprobado');
     })));
 }
+export function vistaDocumentoIris(id, ruta, texto, documento = document) {
+  const panel = documento.createElement('details');
+  panel.className = 'panel';
+  const titulo = documento.createElement('summary');
+  titulo.textContent = 'Documento IRIS 2';
+  const descarga = documento.createElement('a');
+  descarga.textContent = 'Descargar ' + id + '.md';
+  descarga.href = '/api' + ruta + '/iris.md';
+  descarga.download = id + '.md';
+  const previa = documento.createElement('pre');
+  previa.textContent = texto;
+  panel.append(titulo, descarga, previa);
+  return panel;
+}
 let documentoElegido = '';
 async function historia(vista,pid,hid,docPreferido) {
   const base = '/proyectos/'+pid;
   const ruta = base+'/historias/'+hid;
   const [p,h,proveedores,iris] = await Promise.all([api(base),api(ruta),api('/proveedores'),api(ruta+'/iris.md')]);
-  const previa = el('pre');
-  previa.textContent = iris;
-  const descarga = enlace('Descargar '+h.id+'.md','/api'+ruta+'/iris.md');
-  descarga.download = h.id+'.md';
   const tipos = [...new Set([...(h.clasificacion?.documentosRequeridos ?? []),
     ...(['N1','N2'].includes(h.clasificacion?.nivel) ? ['catalogo'] : []),...Object.keys(h.documentos).filter(t => h.documentos[t])])];
   const activo = tipos.includes(docPreferido) ? docPreferido : tipos.includes(documentoElegido) ? documentoElegido : tipos[0];
@@ -323,7 +333,7 @@ async function historia(vista,pid,hid,docPreferido) {
     selector.control.addEventListener('change',() => activar(selector.valor()));
     vista.append(panel('Documentos',selector.fila,panelEditor));
   }
-  vista.append(evidencia(ruta,h),plegable('Documento IRIS 2',descarga,previa),lanzamiento(ruta,h));
+  vista.append(evidencia(ruta,h),vistaDocumentoIris(h.id, ruta, iris),lanzamiento(ruta,h));
 }
 const preajustes = {
   openai: ['OpenAI o compatible','openai-compatible','https://api.openai.com/v1','OPENAI_API_KEY'],
