@@ -6,6 +6,7 @@ export const validacion = detalles => fallo(400, 'VALIDACION', 'Revisa los campo
 export const puerta = faltan => fallo(409, 'PUERTA_CERRADA', 'Faltan requisitos para continuar', [], { faltan });
 export const texto = (max, min = 1) => dato => typeof dato === 'string' && dato.length <= max && dato.trim().length >= min;
 export const patron = regex => dato => typeof dato === 'string' && regex.test(dato);
+export const textoLinea = (max, min = 1) => dato => texto(max, min)(dato) && !/[\r\n\u2028\u2029\0]/u.test(dato);
 export const lista = (max, regla) => dato => Array.isArray(dato) && dato.length <= max && dato.every(regla);
 export const slugId = patron(/^[a-z0-9][a-z0-9-]{1,39}$/u);
 export const historiaId = patron(/^[A-Z]{2,6}-\d{1,6}$/u);

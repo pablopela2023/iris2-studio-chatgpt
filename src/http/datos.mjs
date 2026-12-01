@@ -5,7 +5,7 @@ import { actual } from '../core/normalizar.mjs';
 import { plantilla } from '../core/plantillas.mjs';
 import { clasificar } from '../core/clasificador.mjs';
 import { nuevaVersion } from '../almacen.mjs';
-import { esquema, fallo, historiaId, identificador, lista, noEncontrado, opcional, patron, slugId, texto } from './errores.mjs';
+import { esquema, fallo, historiaId, identificador, lista, noEncontrado, opcional, patron, slugId, texto, textoLinea } from './errores.mjs';
 
 export const tiposHistoria = ['tarjeta', 'nota-n0', 'spec-delta', 'catalogo', 'tests-aceptacion', 'evidencia'];
 const prefijo = patron(/^[A-Z]{2,6}$/u);
@@ -19,7 +19,7 @@ export function repoValido(dato, local) {
   return (valida || validaLocal) && !url.includes('--upload-pack') && !url.split('/').slice(-2).some(p => ['.', '..'].includes(p))
     && patron(/^(?!-)(?!.*\.\.)[A-Za-z0-9._/-]{1,100}$/u)(ramaBase);
 }
-const reglasHistoria = { titulo: texto(120), intencion: texto(4000), autor: texto(60) };
+const reglasHistoria = { titulo: texto(120), intencion: texto(4000), autor: textoLinea(60) };
 const parciales = reglas => Object.fromEntries(Object.entries(reglas).map(([k, regla]) => [k, opcional(regla)]));
 const docValido = doc => doc === null || !!(doc && ['borrador', 'aprobado'].includes(doc.estado) &&
   Array.isArray(doc.versiones) && doc.versiones.length && doc.versiones.every((v, i) => v?.n === i + 1 && typeof v.contenido === 'string' && /^[a-f0-9]{64}$/u.test(v.sha256)));

@@ -11,7 +11,9 @@ import { esquema, fallo, identificador, noEncontrado, opcional, patron, slugId, 
 
 const tipos = ['openai-compatible', 'anthropic', 'gemini', 'ollama', 'simulado'];
 const claves = /^(apiKey|key|token|secret|password)$/iu;
-const claveEnv = patron(/^(?!IRIS_TOKEN$)[A-Z][A-Z0-9_]{1,63}$/u);
+// Además del patrón de CA-51, se rechazan variables de la propia app o del sistema: si se usaran como
+// «clave», su valor se enviaría al proveedor y se taparía en las respuestas (p. ej. PATH o IRIS_DATA).
+const claveEnv = patron(/^(?!IRIS_|LC_|NODE_|GIT_|SSH_|npm_)(?!(?:PATH|HOME|USER|LOGNAME|SHELL|PWD|OLDPWD|LANG|LANGUAGE|TERM|TMPDIR|TMP|TEMP|HOSTNAME|EDITOR|DISPLAY)$)[A-Z][A-Z0-9_]{1,63}$/u);
 function baseValida(base, tipo) {
   if (tipo === 'simulado' && (base === null || base === undefined || base === '')) return true;
   if (!texto(2000)(base)) return false;

@@ -6,10 +6,10 @@ import { construirEvidencia } from '../core/evidencia.mjs';
 import { diff } from '../core/diff.mjs';
 import { nuevaVersion } from '../almacen.mjs';
 import { tiposHistoria } from './datos.mjs';
-import { booleano, esquema, fallo, lista, noEncontrado, opcional, patron, puerta, texto, validacion } from './errores.mjs';
+import { booleano, esquema, fallo, lista, noEncontrado, opcional, patron, puerta, texto, textoLinea, validacion } from './errores.mjs';
 
-export const conAutor = { autor: texto(60) };
-export const conAprobador = { aprobador: texto(60) };
+export const conAutor = { autor: textoLinea(60) };
+export const conAprobador = { aprobador: textoLinea(60) };
 const niveles = ['N1', 'N2'];
 export function documentos(al, datos, fecha) {
   async function ambito(p, h, tipo) {
@@ -105,7 +105,7 @@ export function documentos(al, datos, fecha) {
     evidencia(p, h, cuerpo, trabajos) {
       esquema(cuerpo, {
         commit: patron(/^[a-f0-9]{7,40}$/iu), pr: patron(/^(?:#\d+|https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+)$/u),
-        ...conAutor, ...conAprobador, ciRun: opcional(texto(60)), release: opcional(texto(60)), agente: opcional(texto(60)),
+        ...conAutor, ...conAprobador, ciRun: opcional(textoLinea(60)), release: opcional(textoLinea(60)), agente: opcional(textoLinea(60)),
         datosPersonales: booleano, invariantes: opcional(lista(200, patron(/^INV-\d+$/u))),
         resultados: opcional(dato => dato && typeof dato === 'object' && !Array.isArray(dato) && Object.values(dato).every(v => ['ok', 'fallo'].includes(v)))
       });
