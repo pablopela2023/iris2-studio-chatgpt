@@ -5,7 +5,7 @@ import { actual } from './core/normalizar.mjs';
 import { validar } from './core/validadores.mjs';
 import { construirArchivos } from './core/exportacion.mjs';
 import { construirPromptArranque } from './core/documento-iris.mjs';
-import { escribirArchivos, existe, git } from './github.mjs';
+import { comprobarOrigen, escribirArchivos, existe, git } from './github.mjs';
 import { booleano, esquema, fallo, identificador, noEncontrado, puerta, uuid } from './http/errores.mjs';
 import { conAprobador } from './http/documentos.mjs';
 
@@ -37,10 +37,18 @@ function faltantes(proyecto, historia, modo) {
 
 export function agentes(al, datos, config, entorno, fecha) {
   const activos = new Set();
+  const idsIniciados = new Set();
   const guardar = t => al.guardar('trabajos', t.id, t);
   async function trabajo(id) {
     identificador('id', id, uuid);
-    return await al.leer('trabajos', id) ?? noEncontrado();
+    const t = await al.leer('trabajos', id) ?? noEncontrado();
+    if (t.estado === 'en_curso' && !idsIniciados.has(id)) {
+      t.estado = 'error';
+      t.fin = fecha();
+      t.salida = 'El servidor se reinició antes de registrar el resultado';
+      await guardar(t);
+    }
+    return t;
   }
   async function listar() {
     const lista = await Promise.all((await al.nombres('trabajos')).filter(uuid).map(trabajo));
@@ -60,7 +68,7 @@ export function agentes(al, datos, config, entorno, fecha) {
     try { await guardar(t); } finally { activos.delete(t.proyecto); }
   }
   return {
-    trabajo, listar,
+    trabajo, listar, activo: id => activos.has(id),
     async prompt(p, h, modo) {
       esquema({ modo }, { modo: m => modos.includes(m) });
       const proyecto = await datos.proyecto(p);
@@ -89,7 +97,9 @@ export function agentes(al, datos, config, entorno, fecha) {
         if (!dir && proyecto.repo) {
           await mkdir(dirname(cwd), { recursive: true });
           await ejecutarGit('clone', ['clone', '--', proyecto.repo.url, cwd]);
-        } else if (!proyecto.repo && !(await existe(cwd + '/.git'))) {
+        } else if (proyecto.repo) {
+          await comprobarOrigen(ejecutarGit, cwd, proyecto.repo.url);
+        } else if (!(await existe(cwd + '/.git'))) {
           await mkdir(cwd, { recursive: true });
           await ejecutarGit('init', ['-C', cwd, 'init']);
         }
@@ -98,7 +108,9 @@ export function agentes(al, datos, config, entorno, fecha) {
         await escribirArchivos(cwd, archivos);
         const t = { id: randomUUID(), proyecto: p, historia: h, agente, modo, estado: 'en_curso', inicio: fecha(),
           fin: null, codigoSalida: null, salida: '', comando, args, cwd, versiones: versiones(historia) };
-        await guardar(t);
+        idsIniciados.add(t.id);
+        try { await guardar(t); }
+        catch (error) { idsIniciados.delete(t.id); throw error; }
         activos.add(p);
         void ejecutar(t, env).catch(() => {});
         return { trabajoId: t.id };

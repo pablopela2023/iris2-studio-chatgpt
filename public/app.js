@@ -320,7 +320,9 @@ async function historia(vista,pid,hid,docPreferido) {
   const ruta = base+'/historias/'+hid;
   const [p,h,proveedores,iris] = await Promise.all([api(base),api(ruta),api('/proveedores'),api(ruta+'/iris.md')]);
   const tipos = [...new Set([...(h.clasificacion?.documentosRequeridos ?? []),
-    ...(['N1','N2'].includes(h.clasificacion?.nivel) ? ['catalogo'] : []),...Object.keys(h.documentos).filter(t => h.documentos[t])])];
+    ...(['N1','N2'].includes(h.clasificacion?.nivel) ? ['catalogo'] : []),
+    ...(h.clasificacion?.nivel === 'SPIKE' ? ['tarjeta'] : []),
+    ...Object.keys(h.documentos).filter(t => h.documentos[t])])];
   const activo = tipos.includes(docPreferido) ? docPreferido : tipos.includes(documentoElegido) ? documentoElegido : tipos[0];
   const panelEditor = el('div');
   const activar = tipo => { documentoElegido = tipo; panelEditor.replaceChildren(editor(ruta+'/documentos/'+tipo,tipo,h.documentos[tipo],p,h,proveedores)); };
@@ -329,9 +331,40 @@ async function historia(vista,pid,hid,docPreferido) {
     plegable('Editar historia',formulario(historiaCampos(h),'Guardar historia',async b => { await api(ruta,'PATCH',b); await navegar(); })),
     clasificador(ruta,h));
   if (tipos.length) {
-    const selector = campo('Documento','select',activo,tipos.map(t => [t,nombresDoc[t]]));
-    selector.control.addEventListener('change',() => activar(selector.valor()));
-    vista.append(panel('Documentos',selector.fila,panelEditor));
+    const pestanas = botones();
+    pestanas.setAttribute('role','tablist');
+    pestanas.setAttribute('aria-label','Documentos de la historia');
+    panelEditor.id = 'documento-activo';
+    panelEditor.setAttribute('role','tabpanel');
+    const controles = tipos.map(tipo => {
+      const boton = el('button',nombresDoc[tipo],'secundario');
+      boton.type = 'button';
+      boton.id = 'pestana-' + tipo;
+      boton.setAttribute('role','tab');
+      boton.setAttribute('aria-controls',panelEditor.id);
+      boton.addEventListener('click',() => seleccionar(tipo));
+      pestanas.append(boton);
+      return boton;
+    });
+    function seleccionar(tipo) {
+      controles.forEach((boton,i) => {
+        const elegido = tipos[i] === tipo;
+        boton.setAttribute('aria-selected',String(elegido));
+        boton.tabIndex = elegido ? 0 : -1;
+        if (elegido) panelEditor.setAttribute('aria-labelledby',boton.id);
+      });
+      if (tipo !== documentoElegido || !panelEditor.hasChildNodes()) activar(tipo);
+    }
+    pestanas.addEventListener('keydown',e => {
+      const i = controles.indexOf(e.target);
+      const indices = { ArrowRight:(i+1)%tipos.length, ArrowLeft:(i+tipos.length-1)%tipos.length, Home:0, End:tipos.length-1 };
+      if (i < 0 || !Object.hasOwn(indices,e.key)) return;
+      e.preventDefault();
+      seleccionar(tipos[indices[e.key]]);
+      controles[indices[e.key]].focus();
+    });
+    seleccionar(activo);
+    vista.append(panel('Documentos',pestanas,panelEditor));
   }
   vista.append(evidencia(ruta,h),vistaDocumentoIris(h.id, ruta, iris),lanzamiento(ruta,h));
 }

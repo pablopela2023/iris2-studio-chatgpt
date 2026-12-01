@@ -1,3 +1,6 @@
+import { mkdir, rename } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { actual } from '../core/normalizar.mjs';
 import { plantilla } from '../core/plantillas.mjs';
 import { clasificar } from '../core/clasificador.mjs';
@@ -21,7 +24,7 @@ const parciales = reglas => Object.fromEntries(Object.entries(reglas).map(([k, r
 const docValido = doc => doc === null || !!(doc && ['borrador', 'aprobado'].includes(doc.estado) &&
   Array.isArray(doc.versiones) && doc.versiones.length && doc.versiones.every((v, i) => v?.n === i + 1 && typeof v.contenido === 'string' && /^[a-f0-9]{64}$/u.test(v.sha256)));
 
-export function datos(al, fecha, local) {
+export function datos(al, fecha, local, trabajoActivo = () => false) {
   const proyectos = 'proyectos';
   const carpeta = p => proyectos + '/' + p;
   const historias = p => carpeta(p) + '/historias';
@@ -35,6 +38,7 @@ export function datos(al, fecha, local) {
       Object.entries(campos).every(([k, regla]) => regla(d[k])) && !!actual(d.documentos?.instrucciones) && docValido(d.documentos.instrucciones)) ?? noEncontrado();
   }
   async function historia(p, h) {
+    identificador('p', p, slugId);
     identificador('h', h, historiaId);
     return await al.leer(historias(p), h, d => d?.id === h && Object.entries(reglasHistoria).every(([k, f]) => f(d[k])) &&
       Array.isArray(d.evidencias) && Array.isArray(d.historialClasificacion) && tiposHistoria.every(tipo => docValido(d.documentos?.[tipo]))) ?? noEncontrado();
@@ -63,10 +67,23 @@ export function datos(al, fecha, local) {
     editarProyecto(id, cuerpo) {
       esquema(cuerpo, parciales(campos));
       return al.mutex(id, async () => {
-        const p = await proyecto(id);
-        Object.assign(p, cuerpo);
-        p.repo = normalizarRepo(p.repo);
-        return guardarProyecto(p);
+        const anterior = await proyecto(id);
+        const p = { ...anterior, ...cuerpo, repo: normalizarRepo(cuerpo.repo === undefined ? anterior.repo : cuerpo.repo) };
+        if (anterior.repo?.url === p.repo?.url) return guardarProyecto(p);
+        if (trabajoActivo(id)) fallo(409, 'TRABAJO_EN_CURSO', 'El proyecto ya tiene un trabajo en curso');
+        const clon = al.ruta('repos', id);
+        const archivo = al.ruta('repos-archivados', id, randomUUID());
+        let archivado = false;
+        if (anterior.repo) {
+          await mkdir(dirname(archivo), { recursive: true, mode: 0o700 });
+          try { await rename(clon, archivo); archivado = true; }
+          catch (error) { if (error.code !== 'ENOENT') throw error; }
+        }
+        try { return await guardarProyecto(p); }
+        catch (error) {
+          if (archivado) await rename(archivo, clon);
+          throw error;
+        }
       });
     },
     crearHistoria(id, cuerpo) {

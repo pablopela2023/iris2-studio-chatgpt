@@ -98,7 +98,12 @@ test('T-CA-37 reconstruye 50 propuestas a partir del diff', () => {
   }
 });
 test('T-CA-42 detecta tests ausentes, repetidos y huérfanos', () => {
-  const t = "test('test_lea1_ca1_a');\ntest('test_lea1_ca1_b');\ntest('test_lea1_ca9_x');";
+  const t = [
+    "test('test_lea1_ca1_a');", "test('test_lea1_ca1_b');", "test('test_lea1_ca9_x');",
+    "// test('test_lea1_ca2_comentario');",
+    "/* test('test_lea1_ca2_bloque'); */",
+    'const ejemplo = "test(\'test_lea1_ca2_literal\');";'
+  ].join('\n');
   const r = validarTests(t,historia(f.entrada,{ tarjeta:doc(f.tarjeta()) }));
   assert.deepEqual(codigos(r),['TEST_DUPLICADO:CA1','TEST_FALTA:CA2']);
   assert.equal(r.avisos[0].codigo,'TEST_HUERFANO');
@@ -176,6 +181,9 @@ test('L-07 la clase A no dispara N2', () => assert.equal(clasificar({ ...f.entra
 test('L-09 conserva las vallas interiores', () => {
   const t = 'Antes\n```js\nconst x = 1;\n```\nDespués';
   assert.equal(limpiarRespuesta(t),t);
+  const dos = '```markdown\nUno\n```\n\n```markdown\nDos\n```';
+  assert.equal(limpiarRespuesta(dos),dos);
+  assert.equal(limpiarRespuesta('```\n```'),'');
 });
 test('L-19 calcula diferencias de vacío, igualdad y espacios', () => {
   assert.deepEqual(diff('','a'),[{ op:'+',texto:'a' }]);

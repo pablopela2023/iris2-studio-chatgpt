@@ -89,7 +89,7 @@ export function crearServidor(opciones = {}) {
   };
   const al = crearAlmacen(config.data);
   const fecha = () => new Date(config.ahora()).toISOString();
-  const d = datos(al, fecha, config.local);
+  const d = datos(al, fecha, config.local, id => a.activo(id));
   const docs = documentos(al, d, fecha);
   const ia = inteligencia(al, docs, config, fecha);
   const listaClaves = new Set([config.token]);
@@ -97,7 +97,7 @@ export function crearServidor(opciones = {}) {
   const entorno = async () => entornoProceso(config.env, await ia.listar());
   const a = agentes(al,d,config,entorno,fecha);
   const s = sesiones({ ...config, origen: () => config.origenFijo ?? `http://${config.host}:${servidor.address()?.port ?? config.puerto}` });
-  const tabla = rutas({ sesiones:s, datos:d, docs, ia, github:github(al,d,config,entorno), agentes:a, fecha, openapi:() => construirOpenApi(tabla) });
+  const tabla = rutas({ sesiones:s, datos:d, docs, ia, github:github(al,d,config,entorno,a.activo), agentes:a, fecha, openapi:() => construirOpenApi(tabla) });
   const servidor = createServer(async (req,res) => {
     const inicio = config.ahora();
     let rutaLog = '(ruta desconocida)';
@@ -152,6 +152,13 @@ export function crearServidor(opciones = {}) {
         if (contieneSecreto(b)) validacion([{ campo: 'cuerpo', mensaje: 'El cuerpo contiene un valor reservado' }]);
       }
       const q = new URLSearchParams(req.url.split('?').slice(1).join('?'));
+      const parametrosInvalidos = [...new Set([...Object.keys(r.consulta), ...q.keys()])].filter(campo => {
+        if (!Object.hasOwn(r.consulta, campo) || q.getAll(campo).length > 1) return true;
+        const { pattern, enum: valores, opcional } = r.consulta[campo];
+        const valor = q.get(campo);
+        return valor === null ? !opcional : pattern ? !new RegExp(pattern, 'u').test(valor) : !valores.includes(valor);
+      });
+      if (parametrosInvalidos.length) validacion(parametrosInvalidos.map(campo => ({ campo, mensaje: 'Parámetro de consulta no válido' })));
       const resultado = await r.accion({ ...parametros(r), req,res,b,q });
       if (r.ruta.startsWith('/api/proveedores') && resultado?.apiKeyEnv && config.env[resultado.apiKeyEnv]) listaClaves.add(config.env[resultado.apiKeyEnv]);
       enviar(res,Array.isArray(r.exito) ? b.dryRun ? 200 : 202 : r.exito,resultado,r.mime,config.ocultar);

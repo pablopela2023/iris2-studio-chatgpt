@@ -30,7 +30,13 @@ export function git(config, env) {
     return e.stdout ?? e.salida ?? '';
   };
 }
-export function github(al, datos, config, entorno) {
+export async function comprobarOrigen(ejecutar, cwd, url) {
+  const origen = (await ejecutar('comprobar origen', ['-C', cwd, 'config', '--local', '--get', 'remote.origin.url'])).trim();
+  if (origen !== url) fallo(409, 'PUERTA_CERRADA', 'El clon conserva otra URL de origen. Restaura la URL anterior o mueve el clon antes de continuar', [], { faltan: ['repo'] });
+}
+
+export function github(al, datos, config, entorno, trabajoActivo) {
+  const ultimaRama = new Map();
   return async (id, cuerpo) => {
     esquema(cuerpo, { dryRun: booleano, historias: opcional(lista(10000, historiaId)) });
     return al.mutex(id, async () => {
@@ -41,12 +47,16 @@ export function github(al, datos, config, entorno) {
       if (faltan.length) validacion(faltan.map(h => ({ campo: 'historias', mensaje: 'No existe ' + h })));
       const elegidas = cuerpo.historias ? historias.filter(h => cuerpo.historias.includes(h.id)) : historias;
       const fecha = new Date(config.ahora()).toISOString();
-      const rama = 'iris/export-' + fecha.slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
+      let instante = Math.floor(Date.parse(fecha) / 1000) * 1000;
+      const nombreRama = tiempo => 'iris/export-' + new Date(tiempo).toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
       const cwd = al.ruta('repos', id);
       const archivos = construirArchivos(proyecto, elegidas, fecha);
       const rutas = Object.keys(archivos);
       const clon = await existe(cwd);
       if (clon && !clon.isDirectory()) fallo(502, 'GIT_ERROR', 'La ruta del clon no es un directorio');
+      instante = Math.max(instante, (ultimaRama.get(id) ?? -Infinity) + 1000);
+      while (clon && await existe(join(cwd, '.git', 'refs', 'heads', nombreRama(instante)))) instante += 1000;
+      const rama = nombreRama(instante);
       const pasos = [
         ...(!clon ? [['clone', ['clone', '--', proyecto.repo.url, cwd]]] : []),
         ['fetch', ['-C', cwd, 'fetch', 'origin']],
@@ -57,13 +67,20 @@ export function github(al, datos, config, entorno) {
       ];
       if (cuerpo.dryRun) return { rama, comandos: pasos.map(([, args]) => [config.gitCmd, ...args]), archivos: rutas };
       const ejecutar = git(config, await entorno());
+      if (trabajoActivo(id)) fallo(409, 'TRABAJO_EN_CURSO', 'El proyecto ya tiene un trabajo en curso');
       if (!clon) await mkdir(dirname(cwd), { recursive: true });
+      else {
+        await comprobarOrigen(ejecutar, cwd, proyecto.repo.url);
+        const staged = await ejecutar('comprobar índice', ['-C', cwd, 'diff', '--cached', '--name-only']);
+        if (staged.trim()) fallo(409, 'PUERTA_CERRADA', 'El clon tiene cambios en el índice. Retíralos del índice antes de exportar', [], { faltan: ['indiceLimpio'] });
+      }
+      ultimaRama.set(id, instante);
       for (const [paso, args] of pasos) {
         if (paso === 'add') {
           try { await escribirArchivos(cwd, archivos); }
           catch { fallo(502, 'GIT_ERROR', 'Falló el paso de escritura de archivos', [{ paso: 'escribir' }]); }
         }
-        await ejecutar(paso, args);
+        await ejecutar(paso, paso === 'commit' ? [...args, '--only', '--', ...rutas] : args);
       }
       const commit = (await ejecutar('rev-parse', ['-C', cwd, 'rev-parse', 'HEAD'])).trim();
       const base = proyecto.repo.url.replace(/^git@github\.com:/u, 'https://github.com/').replace(/\.git$/u, '');

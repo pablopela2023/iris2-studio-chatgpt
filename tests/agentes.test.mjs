@@ -58,11 +58,21 @@ test('T-CA-60 exporta contra un bare local y comunica falta de repo o fallo de p
   assert.match(await git('-C',repo,'log','-1','--format=%s',exportado.rama),/^LEA-1: exporta documentos IRIS 2$/u);
   assert.match(await git('-C',repo,'show',exportado.rama+':iris/LEA-1.md'),/^# Documento IRIS 2/u);
   await git('-C',repo,'config','receive.denyNonFastForwards','true');
+  const segundo = await x.ok(exp,'POST',{ dryRun:false });
+  assert.notEqual(segundo.rama,exportado.rama);
   await writeFile(join(repo,'hooks/pre-receive'),'#!/bin/sh\necho fallo controlado >&2\nexit 1\n',{ mode:0o755 });
   r.avanzar(1000);
   const e = error(await x.req(exp,'POST',{ dryRun:false }),502,'GIT_ERROR');
   assert.equal(e.detalles[0].paso,'push');
   assert.match(e.detalles[0].stderr,/fallo controlado/u);
+  const nuevo = join(x.base,'otro.git');
+  await git('init','--bare','--initial-branch=main',nuevo);
+  await git('-C',join(x.base,'origen'),'push',nuevo,'main');
+  await x.ok(p,'PATCH',{ repo:{ url:nuevo } });
+  assert.equal((await x.ok(exp,'POST',{ dryRun:true })).comandos[0][3],nuevo);
+  const cambiado = await x.ok(exp,'POST',{ dryRun:false });
+  assert.equal(await git('-C',nuevo,'rev-parse',cambiado.rama),cambiado.commit);
+  assert.equal((await readdir(join(x.env.IRIS_DATA,'repos-archivados/leasba'))).length,1);
 });
 test('T-CA-61 valida las URL y quita las claves del entorno de procesos',async t => {
   const llamadas = [];
@@ -107,10 +117,14 @@ test('T-CA-63 informa lo que falta para cada nivel y modo',async t => {
   assert.equal(error(await x.agente(),409,'PUERTA_CERRADA').faltan[0],'instrucciones');
 });
 test('T-CA-64 lanza ambos falsos, serializa los trabajos y termina por timeout',async t => {
-  const x = await listo(t,{ env:{ IRIS_DORMIR_FALSO:'180' } },f.n0);
+  const x = await entorno(t,{ env:{ IRIS_DORMIR_FALSO:'500', IRIS_REPO_PERMITIR_LOCAL:'1' } });
+  const { repo } = await repoBare(x.base);
+  await x.preparar({ clasificacion:f.n0,datosProyecto:{ ...f.proyecto,repo:{ url:repo } } });
+  await x.doc('nota-n0',f.nota);
   const a = await x.agente('claude','implementar',false);
   assert.equal(a.status,202);
   error(await x.agente('codex','implementar',false),409,'TRABAJO_EN_CURSO');
+  error(await x.req(exp,'POST',{ dryRun:false }),409,'TRABAJO_EN_CURSO');
   const t1 = await x.esperar(a.data.trabajoId);
   assert.equal(t1.estado,'ok'); assert.equal(JSON.parse(t1.salida).agente,'claude');
   const b = await x.agente('codex','implementar',false);

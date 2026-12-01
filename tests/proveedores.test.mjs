@@ -105,6 +105,7 @@ test('T-CA-51 rechaza protocolos, credenciales URL, HTTP restringido y claves',a
     error(await x.req('/proveedores','POST',cuerpo),400,'VALIDACION');
   }
   error(await x.req('/proveedores','POST',proveedor('https://example.test',{ apiKey:'secreto' })),400,'CLAVE_NO_PERMITIDA');
+  error(await x.req('/proveedores','POST',proveedor('https://example.test',{ apiKeyEnv:'IRIS_TOKEN' })),400,'VALIDACION');
   assert.deepEqual(await x.ok('/proveedores'),[]);
   assert.deepEqual(await readdir(x.base),[]);
 });
@@ -162,12 +163,13 @@ test('T-CA-54 probar distingue éxito, no autorizado, sin conexión y falta de c
 test('T-CA-55 simula todos los tipos generables y los tres modos de error',async t => {
   const x = await entorno(t);
   await x.preparar({ clasificacion:n2 });
-  await x.doc('tarjeta',f.tarjeta('N2'));
+  await x.doc('tarjeta',f.tarjeta('N2').replace('Dudas abiertas:', '  - CA3 EL SISTEMA DEBE informar\nDudas abiertas:'));
   await x.doc('spec-delta',f.delta);
   await x.simulado();
   for (const [ruta,tipo] of [[h,'tarjeta'],[h,'spec-delta'],[h,'catalogo'],[h,'tests-aceptacion'],[p,'instrucciones']]) {
     const r = await x.ok(ruta+'/documentos/'+tipo+'/generar','POST',gen,201);
     assert.equal(r.validacion.valido,true,JSON.stringify(r.validacion.errores));
+    if (tipo === 'spec-delta') assert.deepEqual([...r.contenidoPropuesto.matchAll(/^  (E[0-9]+) /gmu)].map(m => m[1]),['E1','E2','E3']);
   }
   await x.ok(h+'/clasificacion','PUT',f.n0);
   assert.equal((await x.ok(h+'/documentos/nota-n0/generar','POST',gen,201)).validacion.valido,true);

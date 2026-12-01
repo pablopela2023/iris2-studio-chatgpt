@@ -56,3 +56,4 @@ dialog::backdrop { background: #162e2bb3; }
 .tabla { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; }
 th, td { padding: .35rem .65rem; text-align: left; border-bottom: 1px solid var(--borde); }
+[role="tab"][aria-selected="true"] { background: var(--verde); color: white; }

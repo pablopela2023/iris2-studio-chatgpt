@@ -1,9 +1,16 @@
+import { actual, normalizarNombre } from './normalizar.mjs';
+import { extraerLineas, tarjeta } from './criterios.mjs';
+
 const unaLinea = texto => texto.replace(/\s+/gu, ' ').trim();
 
 export function plantilla(tipo, proyecto, historia) {
   const id = historia?.id ?? 'IRIS-1';
   const nivel = historia?.clasificacion?.nivel ?? 'N1';
   const entrada = historia?.clasificacion?.entrada;
+  const criterios = extraerLineas(actual(historia?.documentos?.tarjeta)?.contenido ?? '', tarjeta);
+  const requisitos = Array.from({ length: criterios.length || 2 }, (_, indice) =>
+    `  E${indice + 1} CUANDO se verifica CA${indice + 1}, EL SISTEMA DEBE cumplir el resultado esperado del criterio.`);
+  const revisor = historia?.autor && normalizarNombre(historia.autor) === 'revision independiente' ? 'Revisor externo' : 'Revisión independiente';
   const disparadores = historia?.clasificacion?.disparadores.join(', ') || 'ninguno';
   switch (tipo) {
     case 'instrucciones': return [
@@ -42,10 +49,9 @@ export function plantilla(tipo, proyecto, historia) {
       'Riesgo y control: Regresión → prueba de aceptación.',
       'Contratos y datos: Contrato actual → contrato de la historia.',
       'Decisión técnica: Mantener los invariantes.', 'Requisitos (EARS):',
-      '  E1 CUANDO se aplique el cambio, EL SISTEMA DEBE cumplir el resultado esperado.',
-      '  E2 CUANDO se repita una prueba anterior, EL SISTEMA DEBE conservar el comportamiento.',
+      ...requisitos,
       'Vuelta atrás: Revertir el cambio.',
-      'Segundo revisor: ' + (historia?.autor.toLowerCase().includes('revisión independiente') ? 'Revisor externo' : 'Revisión independiente')
+      'Segundo revisor: ' + (revisor)
     ].join('\n');
     case 'catalogo': return [
       '# Catálogo de criterios ' + id, '**Comportamiento**',

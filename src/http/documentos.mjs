@@ -42,7 +42,8 @@ export function documentos(al, datos, fecha) {
       return presentar(estado, estado.doc);
     },
     async validar(p, h, tipo, cuerpo) {
-      esquema(cuerpo, { contenido: texto(65536, 0), tipo: opcional(dato => dato === tipo) });
+      esquema(cuerpo, { contenido: dato => typeof dato === 'string', tipo: opcional(dato => dato === tipo) });
+      if (bytes(cuerpo.contenido) > 65536) fallo(413, 'DEMASIADO_GRANDE', 'El documento supera 64 KB');
       return (await ambito(p, h, tipo)).validar(cuerpo.contenido);
     },
     guardar(p, h, tipo, cuerpo) {

@@ -7,7 +7,12 @@ import { simulado } from './simulado.mjs';
 const adaptadores = { 'openai-compatible': openai, anthropic, gemini, ollama };
 const error = (codigo, mensaje) => Object.assign(new Error(mensaje), { codigo });
 export function limpiarRespuesta(texto) {
-  return texto.replace(/^\s*```[^\r\n`]*\r?\n([\s\S]*?)\r?\n```[ \t]*(?:\r?\n)?\s*$/u, '$1');
+  const apertura = texto.match(/^\s*```[^\r\n`]*\r?\n/u);
+  if (!apertura) return texto;
+  const interior = texto.slice(apertura[0].length);
+  const cierre = /^```[ \t]*(?:\r?$)/mu.exec(interior);
+  if (!cierre || interior.slice(cierre.index + cierre[0].length).trim()) return texto;
+  return interior.slice(0, cierre.index).replace(/\r?\n$/u, '');
 }
 export async function consultarProveedor(proveedor, peticion, { env, timeout, fetcher = fetch }) {
   const clave = proveedor.apiKeyEnv ? env[proveedor.apiKeyEnv] : undefined;

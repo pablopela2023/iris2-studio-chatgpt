@@ -137,7 +137,9 @@ export function validarTests(texto, historia) {
   const errores = [];
   const avisos = [];
   const prefijo = historia.id.toLowerCase().replace('-', '');
-  const nombres = [...texto.matchAll(/\btest\s*\(\s*(['"`])([^'"`\n]+)\1/gu)].map(match => match[2]);
+  // Se consumen primero los comentarios y literales para que sus ejemplos no cuenten.
+  const tokens = /\/\/[^\r\n\u2028\u2029]*|\/\*[\s\S]*?(?:\*\/|$)|(?<![\w$.])test\s*\(\s*(['"`])(test_[a-z0-9_]+)\1(?!\s*\+)|(['"`])(?:\\[\s\S]|(?!\3)[^\\])*\3/gu;
+  const nombres = [...texto.matchAll(tokens)].flatMap(match => match[2] ? [match[2]] : []);
   const ids = new Set(criteriosHistoria(historia).map(c => c.local));
   for (const id of ids) {
     const cantidad = nombres.filter(nombre => nombre.startsWith(`test_${prefijo}_${id.toLowerCase()}_`)).length;

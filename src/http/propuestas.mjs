@@ -11,7 +11,7 @@ import { esquema, fallo, identificador, noEncontrado, opcional, patron, slugId, 
 
 const tipos = ['openai-compatible', 'anthropic', 'gemini', 'ollama', 'simulado'];
 const claves = /^(apiKey|key|token|secret|password)$/iu;
-const claveEnv = patron(/^[A-Z][A-Z0-9_]{1,63}$/u);
+const claveEnv = patron(/^(?!IRIS_TOKEN$)[A-Z][A-Z0-9_]{1,63}$/u);
 function baseValida(base, tipo) {
   if (tipo === 'simulado' && (base === null || base === undefined || base === '')) return true;
   if (!texto(2000)(base)) return false;
@@ -24,7 +24,9 @@ function baseValida(base, tipo) {
 
 export function inteligencia(al, docs, config, fecha) {
   const opciones = { env: config.env, timeout: config.iaTimeout, fetcher: config.fetcher };
-  const listar = async () => await al.leer('', 'proveedores', Array.isArray) ?? [];
+  const listar = async () => await al.leer('', 'proveedores', datos => Array.isArray(datos) && datos.every(p => {
+    try { return !!validar(p, p?.tipo, false); } catch { return false; }
+  })) ?? [];
   const mostrar = p => ({ ...p, clavePresente: !!(p.apiKeyEnv && config.env[p.apiKeyEnv]) });
   async function proveedor(id) {
     identificador('id', id, slugId);
@@ -38,7 +40,12 @@ export function inteligencia(al, docs, config, fecha) {
       timeoutMs: opcional(t => t === null || (Number.isInteger(t) && t > 0 && t <= 3600000)),
       simular: opcional(s => tipo === 'simulado' && ['ok', 'error', 'timeout', 'vacio'].includes(s))
     };
-    return esquema(cuerpo, parcial ? Object.fromEntries(Object.entries(reglas).map(([k, regla]) => [k, opcional(regla)])) : { ...reglas, id: slugId });
+    const datos = esquema(cuerpo, parcial ? Object.fromEntries(Object.entries(reglas).map(([k, regla]) => [k, opcional(regla)])) : { ...reglas, id: slugId });
+    const valor = config.env[datos.apiKeyEnv];
+    if (valor && Object.values(datos).some(dato => typeof dato === 'string' && dato.includes(valor))) {
+      fallo(400, 'CLAVE_NO_PERMITIDA', 'Usa el nombre de una variable de entorno');
+    }
+    return datos;
   }
   const carpeta = p => 'proyectos/' + p + '/propuestas';
   async function localizar(id) {
@@ -113,7 +120,7 @@ export function inteligencia(al, docs, config, fecha) {
         if (e.codigo === 'TIMEOUT') fallo(504, 'PROVEEDOR_TIMEOUT', e.message);
         fallo(502, 'PROVEEDOR_ERROR', e.message);
       }
-      const contenidoPropuesto = limpiarRespuesta(respuesta);
+      const contenidoPropuesto = config.ocultar(limpiarRespuesta(respuesta));
       if (!contenidoPropuesto.trim() || bytes(contenidoPropuesto) > 65536) fallo(502, 'RESPUESTA_IA_INVALIDA', 'La respuesta debe tener entre 1 byte y 64 KB de contenido');
       const propuesta = {
         id: randomUUID(), ambito: { proyecto: p, historia: h, tipo }, accion,

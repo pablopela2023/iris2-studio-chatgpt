@@ -152,6 +152,7 @@ test('T-CA-27 valida sin guardar una versión',async t => {
   const x = await conTarjeta(t);
   assert.equal((await x.ok(td+'/validar','POST',{ tipo:'tarjeta',contenido:'' })).valido,false);
   assert.equal((await x.ok(td+'/versiones')).length,1);
+  error(await x.req(td+'/validar','POST',{ contenido:'🧪'.repeat(16385) }),413,'DEMASIADO_GRANDE');
 });
 test('T-CA-28 aprueba únicamente contenido válido y con revisor independiente',async t => {
   const x = await conTarjeta(t);
@@ -422,6 +423,9 @@ test('L-26 responde 404 JSON y 405 con Allow',async t => {
   const r = await x.req(p,'DELETE');
   error(r,405,'METODO_NO_PERMITIDO');
   assert.equal(r.headers.get('allow'),'GET, PATCH');
+  error(await x.req('/proyectos/INVALIDO/historias/LEA-1','PATCH',{ titulo:'Cambio' }),400,'VALIDACION');
+  error(await x.req(p+'/export.json?secreto=1'),400,'VALIDACION');
+  error(await x.req(p+'/export.json?versiones=todas&versiones=todas'),400,'VALIDACION');
 });
 test('L-29 distingue ID de trabajo incorrecto e inexistente',async t => {
   const x = await entorno(t);

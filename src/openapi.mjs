@@ -5,17 +5,26 @@ const objetos = new Set(['repo','resultados']);
 function campo(nombre) {
   const tipo = booleanos.has(nombre) ? 'boolean' : listas.has(nombre) ? 'array' :
     objetos.has(nombre) ? 'object' : ['timeoutMs','timeboxHoras'].includes(nombre) ? 'integer' : 'string';
-  return { type: nulos.has(nombre) ? [tipo,'null'] : tipo, ...(tipo === 'array' && { items: { type: 'string' } }) };
+  const esquema = { type: nulos.has(nombre) ? [tipo,'null'] : tipo, ...(tipo === 'array' && { items: { type: 'string' } }) };
+  if (nombre === 'repo') Object.assign(esquema, {
+    additionalProperties: false, required: ['url'],
+    properties: {
+      url: { type: 'string', pattern: '^(?:https://github[.]com/|git@github[.]com:)' },
+      ramaBase: { type: 'string', pattern: '^(?!-)(?!.*[.][.])[A-Za-z0-9._/-]{1,100}$', default: 'main' }
+    }
+  });
+  return esquema;
 }
 export function construirOpenApi(rutas) {
   const paths = {};
   for (const r of rutas) {
     const ruta = r.ruta.replace(/:([a-z]+)/gu, '{$1}');
     const parametros = [...ruta.matchAll(/\{([^}]+)\}/gu)].map(([,name]) => ({ name, in: 'path', required: true, schema: { type: 'string' } }));
-    const query = ruta.endsWith('/diff') ? ['de','a'] : ruta.endsWith('/arranque') ? ['modo'] : ruta.endsWith('/export.json') ? ['versiones'] : [];
-    parametros.push(...query.map(name => ({ name, in: 'query', required: name !== 'versiones', schema: { type: 'string' } })));
+    parametros.push(...Object.entries(r.consulta).map(([name,{ opcional,...restricciones }]) => ({
+      name, in: 'query', required: !opcional, schema: { type: 'string', ...restricciones }
+    })));
     const codigos = [r.exito].flat();
-    const errores = new Set([...r.errores, ...(!r.publica ? [401] : []), ...(r.cuerpo ? [413,415] : []), 500]);
+    const errores = new Set([...r.errores, ...(!r.publica ? [401] : []), ...(!r.publica && r.metodo !== 'GET' ? [403] : []), ...(r.cuerpo ? [400,413,415] : []), 500]);
     const responses = Object.fromEntries([
       ...codigos.map(c => [c,{ description: 'Operación completada', ...(c !== 204 && { content: { [r.mime ?? 'application/json']: { schema: r.mime ? { type: 'string' } : {} } } }) }]),
       ...[...errores].map(c => [c,{ description: 'Error de la operación', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } }])

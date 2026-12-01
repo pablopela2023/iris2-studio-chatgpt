@@ -4,7 +4,7 @@ import { invariantes, validarInstrucciones } from './validadores.mjs';
 import { columnas, construirMatriz } from './matriz.mjs';
 
 const citar = texto => normalizarLineas(texto).split('\n').map(linea => '> ' + linea).join('\n');
-const unaLinea = texto => texto.replace(/[\r\n]/gu, ' ');
+const unaLinea = texto => texto.replace(/[\r\n\u2028\u2029]/gu, ' ');
 const celda = texto => unaLinea(String(texto)).replaceAll('|', '\\|');
 function tabla(campos, filas) {
   return [campos, campos.map(() => '---'), ...filas].map(fila => '| ' + fila.map(celda).join(' | ') + ' |').join('\n');
@@ -40,7 +40,7 @@ export function construirDocumentoIris(proyecto, historia) {
     clasificacion.explicacion
   ].join('\n') : 'Pendiente.';
   const contenidoCatalogo = documento('catalogo');
-  const subseccion = titulo => contenidoCatalogo.split('\n').join('\n')
+  const subseccion = titulo => normalizarLineas(contenidoCatalogo)
     .split('### ' + titulo + '\n')[1]?.split(/^### /mu)[0].trim();
   const lista = extraerLineas(contenidoCatalogo, catalogo(historia.id));
   const pruebas = criteriosHistoria(historia).map(c => [c.local, c.test, nivel === 'N0' ? '—' : `tests/aceptacion/${historia.id.toLowerCase()}.test.mjs`]);
