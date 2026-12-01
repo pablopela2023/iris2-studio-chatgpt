@@ -42,6 +42,8 @@ test('T-CA-19 identifica etiquetas ausentes y metadatos incorrectos', () => {
   const t = f.tarjeta().split('\n').filter(l => !l.startsWith('Fuera') && !l.startsWith('Resultado')).join('\n')
     .replace('LEA-1','LEA-2').replace('N1','N2').replace('ninguno','R5');
   assert.deepEqual(codigos(validarTarjeta(t,ctx)), ['CAMPO_FALTA','CAMPO_FALTA','ID_NO_COINCIDE','NIVEL_NO_COINCIDE','DISPARADORES_NO_COINCIDEN']);
+  // Solo los cinco primeros campos de texto son obligatorios: «Dudas abiertas:» puede quedar vacío.
+  assert.equal(validarTarjeta(f.tarjeta().replace('Dudas abiertas: ninguna','Dudas abiertas:'),ctx).valido,true);
 });
 test('T-CA-20 limita, numera y extrae continuaciones de criterios', () => {
   const t = f.tarjeta();
@@ -124,9 +126,21 @@ test('T-CA-58 exporta las rutas y comentarios en orden estable', () => {
   assert.match(archivos['intencion/LEA-1.md'],/^<!-- iris2 proyecto=leasba historia=LEA-1 tipo=tarjeta version=1 estado=borrador sha256=[a-f0-9]{64} -->/u);
   assert.deepEqual(archivos,construirArchivos(proyecto,[completa()]));
 });
-test('T-CA-74 copia literalmente las instrucciones tras Notas', () => {
+test('T-CA-74 baja los títulos tras Notas y exporta las instrucciones intactas', () => {
   const md = construirDocumentoIris(proyecto,completa());
-  assert.equal(md.split('## Notas\n\n')[1].split('\n\n').slice(1).join('\n\n'),f.instrucciones);
+  const trasNotas = md.split('## Notas\n\n')[1];
+  assert.equal(trasNotas.split('\n\n').slice(1).join('\n\n'),'# Proyecto Leasba\n### Invariantes\n- INV-1 Preservar el aviso');
+  assert.doesNotMatch(trasNotas,/^## /mu);
+  const cercado = '# Proyecto\n```\n## Comentario en valla\n```\n## Invariantes\n- INV-1 Preservar el aviso\n~~~~\n### Otro comentario\n~~~~';
+  const tras2 = construirDocumentoIris({ ...proyecto,documentos:{ instrucciones:doc(cercado) } },completa()).split('## Notas\n\n')[1];
+  assert.ok(tras2.includes('```\n## Comentario en valla\n```'));
+  assert.ok(tras2.includes('~~~~\n### Otro comentario\n~~~~'));
+  assert.ok(tras2.includes('\n### Invariantes\n'));
+  assert.ok(tras2.includes('\n# Proyecto\n'));
+  const archivos = construirArchivos(proyecto,[completa()]);
+  assert.equal(archivos['CLAUDE.md'],f.instrucciones+'\n');
+  assert.equal(archivos['AGENTS.md'],archivos['CLAUDE.md']);
+  assert.ok(archivos['CLAUDE.md'].includes('\n## Invariantes\n'));
   const invalido = { ...proyecto,documentos:{ instrucciones:doc(f.instrucciones+'\nx'.repeat(197)) } };
   assert.match(construirDocumentoIris(invalido,completa()).split('\n')[1],/instrucciones: NO VÁLIDAS/u);
 });
@@ -207,7 +221,7 @@ test('L-31 preserva CRLF, tabuladores y emoji de las instrucciones', () => {
   const archivos = construirArchivos(p,[completa()]);
   assert.equal(archivos['CLAUDE.md'],instrucciones+'\n');
   assert.equal(archivos['AGENTS.md'],archivos['CLAUDE.md']);
-  assert.ok(archivos['iris/LEA-1.md'].endsWith(instrucciones));
+  assert.ok(archivos['iris/LEA-1.md'].endsWith(instrucciones.replace('\r\n## Invariantes','\r\n### Invariantes')));
 });
 test('L-32 admite hasta 99 criterios y concatena los multilínea', () => {
   assert.equal(validarCatalogo(f.catalogo(99),ctx).valido,true);

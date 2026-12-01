@@ -16,6 +16,21 @@ function bloque(texto) {
   return `${valla}\n${texto}\n${valla}`;
 }
 const notas = 'Contenido del archivo de instrucciones del agente de código. La exportación lo copia tal cual a los archivos de instrucciones de cada agente.';
+// Aclaración v2.1 (CA-74): dentro de «## Notas» los títulos de las instrucciones bajan un nivel
+// (## → ###, ### → ####…; los de nivel # se conservan), sin tocar las líneas que están dentro
+// de bloques de código (``` o ~~~). CLAUDE.md y AGENTS.md conservan los títulos originales.
+function bajarTitulos(markdown) {
+  let valla = null;
+  return markdown.split('\n').map(linea => {
+    const cerca = linea.match(/^ {0,3}(`{3,}|~{3,})/u);
+    if (cerca) {
+      if (!valla) valla = { marca: cerca[1][0], largo: cerca[1].length };
+      else if (cerca[1][0] === valla.marca && cerca[1].length >= valla.largo) valla = null;
+      return linea;
+    }
+    return valla ? linea : linea.replace(/^( {0,3})(#{2,6})(?=\s|$)/u, '$1#$2');
+  }).join('\n');
+}
 export function construirDocumentoIris(proyecto, historia) {
   const clasificacion = historia.clasificacion;
   const nivel = clasificacion?.nivel ?? 'sin clasificar';
@@ -61,7 +76,7 @@ export function construirDocumentoIris(proyecto, historia) {
     '## 6. Tests de aceptación: criterio → test', tabla(['Criterio', 'Test', 'Archivo'], pruebas),
     '## 7. Matriz de trazabilidad', tabla(columnas, matriz),
     '## 8. Evidencia', documento('evidencia') ? bloque(documento('evidencia')) : 'Pendiente.',
-    '## Notas', notas, instrucciones
+    '## Notas', notas, bajarTitulos(instrucciones)
   ].join('\n\n');
 }
 export function construirPromptArranque(proyecto, historia, modo) {

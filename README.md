@@ -104,14 +104,14 @@ curl -H "$AUTH" "$API/trabajos"
 
 - El export JSON por HTTP usa la fecha de solicitud. La función pura que construye archivos usa la fecha de creación del proyecto como fecha estable, salvo cuando la exportación Git le pasa la fecha de ejecución.
 - El archivo de arranque exportado corresponde a `plan` en N1 y N2 y a `implementar` en N0. En un trabajo, corresponde al modo solicitado. Las simulaciones de agente calculan el directorio sin inicializarlo.
-- Las instrucciones exportadas conservan el contenido y los CRLF internos y terminan en un LF. Notas copia los caracteres de la versión guardada, incluidos sus saltos finales.
+- Las instrucciones exportadas conservan el contenido y los CRLF internos y terminan en un LF. Notas reproduce la versión guardada, incluidos sus saltos finales, con los títulos bajados un nivel (aclaración CA-74).
 - Las versiones anteriores conservan sus bytes y sus hashes. Las aprobaciones sustituidas se conservan en el historial del documento y apuntan a su versión.
 - La trazabilidad emplea nombres generados para los criterios. En N0 se usa el test existente indicado en la clasificación.
 - El runner conserva el comando solicitado `node --test --test-concurrency=1 tests/`. El índice explícito de tests permite resolver el directorio en Node 24.
 - Se comprobó el frontend mediante HTTP, análisis estático y DOM mínimo. Las pruebas de Git utilizan las credenciales locales de prueba y repositorios temporales. Las de agentes y proveedores utilizan dobles locales.
 - Cambiar o quitar la URL del repositorio conserva el clon anterior en `IRIS_DATA/repos-archivados/<proyecto>/<uuid>`. La exportación evita coincidir con un trabajo activo y verifica el índice y el origen del clon antes de hacer cambios.
-- Notas conserva las instrucciones exactas. Si contienen encabezados Markdown de nivel 2, el Markdown los interpreta como encabezados del mismo nivel que Notas. La exigencia de copia exacta y la plantilla que incluye esos encabezados impiden cumplir a la vez la restricción de estructura de CA-74.
+- Notas baja un nivel los títulos Markdown de las instrucciones (`##` → `###`, `###` → `####`…), sin tocar las líneas dentro de bloques de código. Los títulos de nivel `#` se conservan: los ejemplos de la aclaración empiezan en `##` y bajar `#` a `##` rompería su objetivo declarado (que «## Notas» sea la última sección de nivel 2). `CLAUDE.md` y `AGENTS.md` conservan los títulos originales, idénticos byte a byte.
 
 ## Aclaración de la spec v2.1 (CA-74)
 
-Decisión de Forja, igual para A y B: dentro de «## Notas» del documento IRIS 2 (`iris/<HIST>.md`), los títulos de las instrucciones del agente se bajan un nivel (`##` → `###`, `###` → `####`; las líneas dentro de bloques de código no se tocan), de modo que «## Notas» es la última sección de nivel 2. `CLAUDE.md` y `AGENTS.md` exportados conservan los títulos originales (`##`), idénticos byte a byte. Pendiente de aplicar en el código por el primer revisor.
+Decisión de Forja, igual para A y B: dentro de «## Notas» del documento IRIS 2 (`iris/<HIST>.md`), los títulos de las instrucciones del agente se bajan un nivel (`##` → `###`, `###` → `####`; las líneas dentro de bloques de código no se tocan), de modo que «## Notas» es la última sección de nivel 2. `CLAUDE.md` y `AGENTS.md` exportados conservan los títulos originales (`##`), idénticos byte a byte. Aplicada en `src/core/documento-iris.mjs` (`bajarTitulos`, usada solo en «## Notas») y comprobada en T-CA-74: los títulos bajados en «## Notas» y la exportación idéntica byte a byte.

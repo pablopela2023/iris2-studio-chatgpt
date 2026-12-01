@@ -32,7 +32,7 @@ export function validarTarjeta(texto, contexto = {}) {
   const errores = [];
   if (ls.length > 15) errores.push(error('TARJETA_LARGA', `${ls.length}/15 líneas`, { lineas: ls.length, maximo: 15 }));
   const [id] = campos(ls, ['ID:', 'Para quién y por qué:', 'Resultado esperado:', 'Debe seguir igual:', 'Fuera de alcance:', 'Criterios:', 'Dudas abiertas:', 'Aprobado por:']
-    .map((campo, i) => [campo, i < 5 || i === 6]), errores);
+    .map((campo, i) => [campo, i < 5]), errores);
   if (id) {
     const [historia, nivel, disparadores] = id.split(/\s*·\s*/u);
     if (!ls[0].startsWith('ID:') || historia !== contexto.historiaId) errores.push(error('ID_NO_COINCIDE', 'El ID debe coincidir y aparecer en la primera línea', { linea: 1 }));
