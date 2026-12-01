@@ -111,3 +111,7 @@ curl -H "$AUTH" "$API/trabajos"
 - Se comprobó el frontend mediante HTTP, análisis estático y DOM mínimo. Las pruebas de Git utilizan las credenciales locales de prueba y repositorios temporales. Las de agentes y proveedores utilizan dobles locales.
 - Cambiar o quitar la URL del repositorio conserva el clon anterior en `IRIS_DATA/repos-archivados/<proyecto>/<uuid>`. La exportación evita coincidir con un trabajo activo y verifica el índice y el origen del clon antes de hacer cambios.
 - Notas conserva las instrucciones exactas. Si contienen encabezados Markdown de nivel 2, el Markdown los interpreta como encabezados del mismo nivel que Notas. La exigencia de copia exacta y la plantilla que incluye esos encabezados impiden cumplir a la vez la restricción de estructura de CA-74.
+
+## Aclaración de la spec v2.1 (CA-74)
+
+Decisión de Forja, igual para A y B: dentro de «## Notas» del documento IRIS 2 (`iris/<HIST>.md`), los títulos de las instrucciones del agente se bajan un nivel (`##` → `###`, `###` → `####`; las líneas dentro de bloques de código no se tocan), de modo que «## Notas» es la última sección de nivel 2. `CLAUDE.md` y `AGENTS.md` exportados conservan los títulos originales (`##`), idénticos byte a byte. Pendiente de aplicar en el código por el primer revisor.
