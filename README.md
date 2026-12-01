@@ -110,8 +110,12 @@ curl -H "$AUTH" "$API/trabajos"
 - El runner conserva el comando solicitado `node --test --test-concurrency=1 tests/`. El índice explícito de tests permite resolver el directorio en Node 24.
 - Se comprobó el frontend mediante HTTP, análisis estático y DOM mínimo. Las pruebas de Git utilizan las credenciales locales de prueba y repositorios temporales. Las de agentes y proveedores utilizan dobles locales.
 - Cambiar o quitar la URL del repositorio conserva el clon anterior en `IRIS_DATA/repos-archivados/<proyecto>/<uuid>`. La exportación evita coincidir con un trabajo activo y verifica el índice y el origen del clon antes de hacer cambios.
-- Notas baja un nivel los títulos Markdown de las instrucciones (`##` → `###`, `###` → `####`…), sin tocar las líneas dentro de bloques de código. Los títulos de nivel `#` se conservan: los ejemplos de la aclaración empiezan en `##` y bajar `#` a `##` rompería su objetivo declarado (que «## Notas» sea la última sección de nivel 2). `CLAUDE.md` y `AGENTS.md` conservan los títulos originales, idénticos byte a byte.
+- Notas baja un nivel los títulos Markdown de las instrucciones (`##` → `###`, `###` → `####`…), sin tocar las líneas dentro de bloques de código. El título de nivel `#` baja a `###` (decisión final de Forja, igual que en A): conservarlo abriría una sección de nivel 1 tras «## Notas» y bajarlo a `##` crearía otra de nivel 2, contra el objetivo declarado (que «## Notas» sea la última sección). El nivel 6 se queda en 6. El único `# ` del documento es su primera línea. `CLAUDE.md` y `AGENTS.md` conservan los títulos originales, idénticos byte a byte.
 
 ## Aclaración de la spec v2.1 (CA-74)
 
 Decisión de Forja, igual para A y B: dentro de «## Notas» del documento IRIS 2 (`iris/<HIST>.md`), los títulos de las instrucciones del agente se bajan un nivel (`##` → `###`, `###` → `####`; las líneas dentro de bloques de código no se tocan), de modo que «## Notas» es la última sección de nivel 2. `CLAUDE.md` y `AGENTS.md` exportados conservan los títulos originales (`##`), idénticos byte a byte. Aplicada en `src/core/documento-iris.mjs` (`bajarTitulos`, usada solo en «## Notas») y comprobada en T-CA-74: los títulos bajados en «## Notas» y la exportación idéntica byte a byte.
+
+## Limitación conocida (clon compartido agente/exportación)
+
+El agente y la exportación usan el mismo clon (`IRIS_DATA/repos/<p>`). Los archivos que el agente deja sin commitear (`CLAUDE.md`, `iris/…`) pueden hacer fallar `git switch -C` de la exportación siguiente con 502 `GIT_ERROR` si `origin/<ramaBase>` ya los contiene (git: «untracked working tree files would be overwritten»). T-CA-59 fija la lista de comandos, así que se deja documentado: retira esos archivos del clon (o muévelo) antes de exportar.

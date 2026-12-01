@@ -129,14 +129,15 @@ test('T-CA-58 exporta las rutas y comentarios en orden estable', () => {
 test('T-CA-74 baja los títulos tras Notas y exporta las instrucciones intactas', () => {
   const md = construirDocumentoIris(proyecto,completa());
   const trasNotas = md.split('## Notas\n\n')[1];
-  assert.equal(trasNotas.split('\n\n').slice(1).join('\n\n'),'# Proyecto Leasba\n### Invariantes\n- INV-1 Preservar el aviso');
-  assert.doesNotMatch(trasNotas,/^## /mu);
+  assert.equal(trasNotas.split('\n\n').slice(1).join('\n\n'),'### Proyecto Leasba\n### Invariantes\n- INV-1 Preservar el aviso');
+  assert.doesNotMatch(trasNotas,/^#{1,2} /mu);
+  assert.equal(md.split('\n')[0].startsWith('# '),true);
   const cercado = '# Proyecto\n```\n## Comentario en valla\n```\n## Invariantes\n- INV-1 Preservar el aviso\n~~~~\n### Otro comentario\n~~~~';
   const tras2 = construirDocumentoIris({ ...proyecto,documentos:{ instrucciones:doc(cercado) } },completa()).split('## Notas\n\n')[1];
   assert.ok(tras2.includes('```\n## Comentario en valla\n```'));
   assert.ok(tras2.includes('~~~~\n### Otro comentario\n~~~~'));
   assert.ok(tras2.includes('\n### Invariantes\n'));
-  assert.ok(tras2.includes('\n# Proyecto\n'));
+  assert.ok(tras2.includes('\n### Proyecto\n'));
   const archivos = construirArchivos(proyecto,[completa()]);
   assert.equal(archivos['CLAUDE.md'],f.instrucciones+'\n');
   assert.equal(archivos['AGENTS.md'],archivos['CLAUDE.md']);

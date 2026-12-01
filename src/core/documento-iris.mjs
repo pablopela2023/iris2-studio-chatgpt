@@ -17,8 +17,10 @@ function bloque(texto) {
 }
 const notas = 'Contenido del archivo de instrucciones del agente de código. La exportación lo copia tal cual a los archivos de instrucciones de cada agente.';
 // Aclaración v2.1 (CA-74): dentro de «## Notas» los títulos de las instrucciones bajan un nivel
-// (## → ###, ### → ####…; los de nivel # se conservan), sin tocar las líneas que están dentro
-// de bloques de código (``` o ~~~). CLAUDE.md y AGENTS.md conservan los títulos originales.
+// (## → ###, ### → ####…; el nivel 6 se queda en 6) y el de nivel 1 (#) baja a ###: dejarlo
+// abriría una sección de nivel 1 tras «## Notas» y bajarlo a ## crearía otra de nivel 2. No se
+// tocan las líneas dentro de bloques de código (``` o ~~~). CLAUDE.md y AGENTS.md conservan
+// los títulos originales.
 function bajarTitulos(markdown) {
   let valla = null;
   return markdown.split('\n').map(linea => {
@@ -30,7 +32,7 @@ function bajarTitulos(markdown) {
         valla = { marca: marcas[0], largo: marcas.length };
         return linea;
       }
-      return linea.replace(/^( {0,3})(#{2,6})(?=\s|$)/u, '$1#$2');
+      return linea.replace(/^( {0,3})(#{1,6})(?=\s|$)/u, (_, sangria, marcas) => `${sangria}${marcas.length === 1 ? '###' : marcas.length === 6 ? marcas : `${marcas}#`}`);
     }
     // El cierre solo admite espacios, tabuladores y \r tras las marcas.
     const cierre = linea.match(/^ {0,3}(`{3,}|~{3,})[ \t]*\r?$/u);

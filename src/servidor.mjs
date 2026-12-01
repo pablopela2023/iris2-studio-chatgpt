@@ -147,8 +147,18 @@ export function crearServidor(opciones = {}) {
       }
       if (!r.publica) {
         for (const p of await ia.listar()) if (p.apiKeyEnv && config.env[p.apiKeyEnv]) listaClaves.add(config.env[p.apiKeyEnv]);
-        const contieneSecreto = dato => typeof dato === 'string' ? config.ocultar(dato) !== dato :
-          dato && typeof dato === 'object' && Object.entries(dato).some(([k,v]) => contieneSecreto(k) || contieneSecreto(v));
+        // Recorrido iterativo con profundidad máxima: un JSON anidado 100 000 niveles no debe desbordar la pila (500).
+        const contieneSecreto = raiz => {
+          const pila = [[raiz, 0]];
+          while (pila.length) {
+            const [dato, profundidad] = pila.pop();
+            if (typeof dato === 'string') { if (config.ocultar(dato) !== dato) return true; continue; }
+            if (!dato || typeof dato !== 'object') continue;
+            if (profundidad >= 64) validacion([{ campo: 'cuerpo', mensaje: 'El cuerpo está demasiado anidado' }]);
+            for (const [k, v] of Object.entries(dato)) { if (config.ocultar(k) !== k) return true; pila.push([v, profundidad + 1]); }
+          }
+          return false;
+        };
         if (contieneSecreto(b)) validacion([{ campo: 'cuerpo', mensaje: 'El cuerpo contiene un valor reservado' }]);
       }
       const q = new URLSearchParams(req.url.split('?').slice(1).join('?'));

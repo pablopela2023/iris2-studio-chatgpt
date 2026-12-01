@@ -73,7 +73,7 @@ CA-70 ✔ — Construye contenido dinámico como texto y etiqueta los controles
 CA-71 ✔ — Valida el catálogo y comprueba su puerta de aprobación
 CA-72 ✔ — Integra criterios CA, C y E en el orden de trazabilidad
 CA-73 ✔ — Construye el Markdown determinista con las secciones IRIS 2
-CA-74 ✔ — Notas baja un nivel los títulos de las instrucciones y marca instrucciones inválidas; la exportación conserva los bytes originales.
+CA-74 ✔ — Notas baja un nivel los títulos de las instrucciones (`#` → `###`, nivel 6 se queda; ningún `## ` ni `# ` tras Notas) y marca instrucciones inválidas; la exportación conserva los bytes originales.
 CA-75 ✔ — Mantiene neutros el texto fijo, las plantillas y el prompt
 CA-76 ✔ — Escribe CLAUDE.md y AGENTS.md con idéntico contenido
 CA-77 ✔ — Comparte el prompt neutro entre la API, la exportación y los agentes
